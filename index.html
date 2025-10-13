@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Металл Раскрой Pro</title>
+    <title>КЗТО Раскрой листов</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='grad' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' style='stop-color:%23ff6b35;stop-opacity:1' /%3E%3Cstop offset='100%25' style='stop-color:%23f7931e;stop-opacity:1' /%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='15' fill='url(%23grad)'/%3E%3Ctext x='50' y='35' font-family='Arial,sans-serif' font-size='16' font-weight='bold' text-anchor='middle' fill='white'%3EРСКР%3C/text%3E%3Cpath d='M20 55 L80 55 M20 65 L80 65 M20 75 L80 75' stroke='white' stroke-width='2' opacity='0.8'/%3E%3C/svg%3E">
     <style>
         body {
@@ -1028,14 +1028,14 @@
                 </div>
             `;
 
-            // Добавляем визуальную раскладку
+            // Добавляем визуальную раскладку с группировкой одинаковых раскроев
             html += '<div class="visual-layout">';
             html += '<h2 class="section-title">Визуальная раскладка деталей</h2>';
 
-            calculations.forEach(calc => {
-                calc.sheetLayouts.forEach(layout => {
-                    html += createSheetVisualization(layout);
-                });
+            // Группируем одинаковые раскрои
+            const uniqueLayouts = groupSimilarLayouts(calculations);
+            uniqueLayouts.forEach(layoutGroup => {
+                html += createSheetVisualization(layoutGroup);
             });
 
             html += '</div>';
@@ -1044,6 +1044,76 @@
 
             // Сохраняем расчет
             saveCalculation(calculations, totalArea, totalSheets, totalWasteArea, overallEfficiency);
+        }
+
+        function groupSimilarLayouts(calculations) {
+            const allLayouts = [];
+            
+            // Собираем все раскрои в один массив
+            calculations.forEach(calc => {
+                calc.sheetLayouts.forEach(layout => {
+                    allLayouts.push(layout);
+                });
+            });
+
+            const uniqueLayouts = [];
+            
+            allLayouts.forEach(layout => {
+                // Создаем "отпечаток" раскроя для сравнения
+                const layoutSignature = createLayoutSignature(layout);
+                
+                // Ищем существующую группу с таким же раскроем
+                const existingGroup = uniqueLayouts.find(group => 
+                    group.signature === layoutSignature
+                );
+                
+                if (existingGroup) {
+                    // Добавляем к существующей группе
+                    existingGroup.count++;
+                    existingGroup.sheetNumbers.push(layout.sheetNumber);
+                } else {
+                    // Создаем новую группу
+                    uniqueLayouts.push({
+                        ...layout,
+                        signature: layoutSignature,
+                        count: 1,
+                        sheetNumbers: [layout.sheetNumber]
+                    });
+                }
+            });
+
+            return uniqueLayouts;
+        }
+
+        function createLayoutSignature(layout) {
+            // Создаем уникальную подпись раскроя на основе размещенных деталей
+            if (!layout.layout || layout.layout.length === 0) {
+                return `${layout.sheetLength}x${layout.sheetWidth}_empty`;
+            }
+
+            // Сортируем детали по координатам для создания стабильной подписи
+            const sortedDetails = layout.layout
+                .map(item => ({
+                    length: item.detail.length,
+                    width: item.detail.width,
+                    x: Math.round(item.x * 100), // Округляем до см
+                    y: Math.round(item.y * 100),
+                    w: Math.round(item.width * 100),
+                    h: Math.round(item.height * 100),
+                    rotated: item.rotated || false
+                }))
+                .sort((a, b) => {
+                    if (a.x !== b.x) return a.x - b.x;
+                    if (a.y !== b.y) return a.y - b.y;
+                    if (a.length !== b.length) return a.length - b.length;
+                    return a.width - b.width;
+                });
+
+            const detailsSignature = sortedDetails
+                .map(d => `${d.length}x${d.width}@${d.x},${d.y}:${d.w}x${d.h}${d.rotated ? 'R' : ''}`)
+                .join('|');
+
+            return `${layout.sheetLength}x${layout.sheetWidth}_${detailsSignature}`;
         }
 
         function createSheetVisualization(layout) {
@@ -1055,7 +1125,9 @@
             let html = `
                 <div class="sheet-visual">
                     <div class="sheet-header">
-                        Лист №${layout.sheetNumber} (${layout.sheetLength}×${layout.sheetWidth} м) - ${layout.efficiency.toFixed(1)}% заполнения
+                        ${layout.count > 1 
+                            ? `Листы №${layout.sheetNumbers.join(', ')} (${layout.count} шт) - ${layout.sheetLength}×${layout.sheetWidth} м - ${layout.efficiency.toFixed(1)}% заполнения`
+                            : `Лист №${layout.sheetNumber} (${layout.sheetLength}×${layout.sheetWidth} м) - ${layout.efficiency.toFixed(1)}% заполнения`}
                     </div>
                     <div class="sheet-container" style="width: ${sheetWidth}px; height: ${sheetHeight}px;">
             `;
@@ -1361,5 +1433,5 @@
     </script>
 
 
-<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9883eec634bc18c9',t:'MTc1OTQwNTMwOC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'98de4a64062cdc58',t:'MTc2MDM1Mjc3OS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
