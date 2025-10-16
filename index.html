@@ -517,6 +517,21 @@
             opacity: 0.5;
         }
 
+        .unit-option:hover {
+            background: rgba(255, 107, 53, 0.1);
+            border-color: rgba(255, 107, 53, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .unit-option input[type="radio"]:checked + span {
+            color: #ff6b35;
+        }
+
+        .unit-option:has(input[type="radio"]:checked) {
+            background: rgba(255, 107, 53, 0.15);
+            border-color: #ff6b35;
+        }
+
         .modal-overlay {
             position: fixed;
             top: 0;
@@ -721,6 +736,59 @@
         <div class="main-content">
             <div class="input-section">
                 <h2 class="section-title">Добавить деталь</h2>
+                
+                <!-- Выбор единиц измерения -->
+                <div style="margin-bottom: 25px;">
+                    <h3 style="color: #ff6b35; font-size: 1.1rem; margin-bottom: 15px; text-align: center;">Единицы измерения:</h3>
+                    <div style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap;">
+                        <label class="unit-option" style="
+                            display: flex;
+                            align-items: center;
+                            background: rgba(255, 255, 255, 0.08);
+                            border-radius: 12px;
+                            padding: 12px 20px;
+                            cursor: pointer;
+                            transition: all 0.3s ease;
+                            border: 2px solid rgba(255, 107, 53, 0.2);
+                            min-width: 100px;
+                            justify-content: center;
+                        ">
+                            <input type="radio" name="units" value="m" checked style="margin-right: 8px;">
+                            <span style="font-weight: 600; color: #ffffff;">Метры</span>
+                        </label>
+                        <label class="unit-option" style="
+                            display: flex;
+                            align-items: center;
+                            background: rgba(255, 255, 255, 0.08);
+                            border-radius: 12px;
+                            padding: 12px 20px;
+                            cursor: pointer;
+                            transition: all 0.3s ease;
+                            border: 2px solid rgba(255, 107, 53, 0.2);
+                            min-width: 100px;
+                            justify-content: center;
+                        ">
+                            <input type="radio" name="units" value="cm" style="margin-right: 8px;">
+                            <span style="font-weight: 600; color: #ffffff;">Сантиметры</span>
+                        </label>
+                        <label class="unit-option" style="
+                            display: flex;
+                            align-items: center;
+                            background: rgba(255, 255, 255, 0.08);
+                            border-radius: 12px;
+                            padding: 12px 20px;
+                            cursor: pointer;
+                            transition: all 0.3s ease;
+                            border: 2px solid rgba(255, 107, 53, 0.2);
+                            min-width: 100px;
+                            justify-content: center;
+                        ">
+                            <input type="radio" name="units" value="mm" style="margin-right: 8px;">
+                            <span style="font-weight: 600; color: #ffffff;">Миллиметры</span>
+                        </label>
+                    </div>
+                </div>
+
                 <div class="input-group">
                     <input type="number" class="input-field" id="length" placeholder="Длина (м)" step="0.01" min="0.01">
                     <input type="number" class="input-field" id="width" placeholder="Ширина (м)" step="0.01" min="0.01">
@@ -793,19 +861,86 @@
         window.addEventListener('load', function() {
             loadSavedCalculations();
             updateSavedCalculationsDisplay();
+            updatePlaceholders();
+            
+            // Добавляем обработчик смены единиц измерения
+            document.querySelectorAll('input[name="units"]').forEach(radio => {
+                radio.addEventListener('change', updatePlaceholders);
+            });
         });
 
-        function addDetail() {
-            const length = parseFloat(document.getElementById('length').value);
-            const width = parseFloat(document.getElementById('width').value);
-            const quantity = parseInt(document.getElementById('quantity').value);
+        function updatePlaceholders() {
+            const selectedUnit = document.querySelector('input[name="units"]:checked').value;
+            const lengthInput = document.getElementById('length');
+            const widthInput = document.getElementById('width');
+            
+            let unitText, step, min;
+            switch (selectedUnit) {
+                case 'mm':
+                    unitText = 'мм';
+                    step = '1';
+                    min = '1';
+                    break;
+                case 'cm':
+                    unitText = 'см';
+                    step = '0.1';
+                    min = '0.1';
+                    break;
+                case 'm':
+                default:
+                    unitText = 'м';
+                    step = '0.01';
+                    min = '0.01';
+                    break;
+            }
+            
+            lengthInput.placeholder = `Длина (${unitText})`;
+            widthInput.placeholder = `Ширина (${unitText})`;
+            lengthInput.step = step;
+            widthInput.step = step;
+            lengthInput.min = min;
+            widthInput.min = min;
+        }
 
-            if (!length || !width || !quantity || length <= 0 || width <= 0 || quantity <= 0) {
-                alert('Пожалуйста, введите корректные значения для всех полей');
+        function addDetail() {
+            const lengthInput = parseFloat(document.getElementById('length').value);
+            const widthInput = parseFloat(document.getElementById('width').value);
+            const quantity = parseInt(document.getElementById('quantity').value);
+            const selectedUnitElement = document.querySelector('input[name="units"]:checked');
+            const selectedUnit = selectedUnitElement ? selectedUnitElement.value : 'm';
+
+            if (isNaN(lengthInput) || isNaN(widthInput) || isNaN(quantity) || lengthInput <= 0 || widthInput <= 0 || quantity <= 0) {
+                showNotification('Пожалуйста, введите корректные значения для всех полей');
                 return;
             }
 
-            const detail = { length, width, quantity, id: Date.now() };
+            // Конвертируем в метры
+            let length, width;
+            switch (selectedUnit) {
+                case 'mm':
+                    length = lengthInput / 1000;
+                    width = widthInput / 1000;
+                    break;
+                case 'cm':
+                    length = lengthInput / 100;
+                    width = widthInput / 100;
+                    break;
+                case 'm':
+                default:
+                    length = lengthInput;
+                    width = widthInput;
+                    break;
+            }
+
+            const detail = { 
+                length, 
+                width, 
+                quantity, 
+                id: Date.now(),
+                originalLength: lengthInput,
+                originalWidth: widthInput,
+                unit: selectedUnit
+            };
             details.push(detail);
             
             updateDetailsList();
@@ -819,9 +954,19 @@
             details.forEach(detail => {
                 const item = document.createElement('div');
                 item.className = 'detail-item';
+                
+                // Отображаем в оригинальных единицах измерения
+                const displayLength = detail.originalLength || detail.length;
+                const displayWidth = detail.originalWidth || detail.width;
+                const unit = detail.unit || 'м';
+                const unitText = unit === 'm' ? 'м' : unit === 'cm' ? 'см' : 'мм';
+                
                 item.innerHTML = `
                     <div class="detail-info">
-                        ${detail.length}×${detail.width} м × ${detail.quantity} шт
+                        ${displayLength}×${displayWidth} ${unitText} × ${detail.quantity} шт
+                        <small style="color: #a0a0a0; display: block; margin-top: 3px;">
+                            (${detail.length.toFixed(3)}×${detail.width.toFixed(3)} м)
+                        </small>
                     </div>
                     <button class="delete-btn" onclick="removeDetail(${detail.id})">Удалить</button>
                 `;
@@ -1016,56 +1161,144 @@
             let layout = [];
             let usedArea = 0;
             
-            // Создаем сетку занятости листа
-            const gridSize = 0.01; // 1 см точность
+            // Создаем сетку занятости листа с более высокой точностью
+            const gridSize = 0.005; // 5 мм точность для лучшего размещения
             const gridWidth = Math.ceil(sheetLength / gridSize);
             const gridHeight = Math.ceil(sheetWidth / gridSize);
             let occupancyGrid = Array(gridHeight).fill().map(() => Array(gridWidth).fill(false));
 
-            // Сортируем детали по убыванию площади
-            const sortedDetails = [...details].sort((a, b) => b.area - a.area);
+            // Сортируем детали по убыванию площади, затем по максимальной стороне
+            const sortedDetails = [...details].sort((a, b) => {
+                const areaCompare = b.area - a.area;
+                if (Math.abs(areaCompare) < 0.0001) {
+                    // Если площади равны, сортируем по максимальной стороне
+                    const aMaxSide = Math.max(a.length, a.width);
+                    const bMaxSide = Math.max(b.length, b.width);
+                    return bMaxSide - aMaxSide;
+                }
+                return areaCompare;
+            });
 
             for (let detail of sortedDetails) {
                 let placed = false;
                 
                 // Пробуем разместить деталь в обеих ориентациях
+                // Сначала пробуем оригинальную ориентацию, затем повернутую
                 const orientations = [
                     { length: detail.length, width: detail.width, rotated: false },
                     { length: detail.width, width: detail.length, rotated: true }
                 ];
 
+                // Выбираем лучшую ориентацию (которая лучше вписывается в лист)
+                orientations.sort((a, b) => {
+                    const aFitsOriginal = a.length <= sheetLength && a.width <= sheetWidth;
+                    const bFitsOriginal = b.length <= sheetLength && b.width <= sheetWidth;
+                    
+                    if (aFitsOriginal && !bFitsOriginal) return -1;
+                    if (!aFitsOriginal && bFitsOriginal) return 1;
+                    if (!aFitsOriginal && !bFitsOriginal) return 0;
+                    
+                    // Если обе ориентации помещаются, выбираем ту, которая лучше использует пространство
+                    const aWaste = (sheetLength - a.length) * (sheetWidth - a.width);
+                    const bWaste = (sheetLength - b.length) * (sheetWidth - b.width);
+                    return aWaste - bWaste;
+                });
+
                 for (let orientation of orientations) {
                     if (orientation.length > sheetLength || orientation.width > sheetWidth) continue;
 
-                    // Ищем место для размещения детали
-                    for (let y = 0; y <= gridHeight - Math.ceil(orientation.width / gridSize); y++) {
-                        for (let x = 0; x <= gridWidth - Math.ceil(orientation.length / gridSize); x++) {
-                            if (canPlaceDetail(occupancyGrid, x, y, orientation.length, orientation.width, gridSize)) {
-                                // Размещаем деталь
-                                placeDetail(occupancyGrid, x, y, orientation.length, orientation.width, gridSize);
-                                
-                                packedDetails.push(detail);
-                                layout.push({
-                                    detail: detail,
-                                    x: x * gridSize,
-                                    y: y * gridSize,
-                                    width: orientation.length,
-                                    height: orientation.width,
-                                    rotated: orientation.rotated
-                                });
-                                
-                                usedArea += detail.area;
-                                placed = true;
-                                break;
-                            }
-                        }
-                        if (placed) break;
+                    // Используем улучшенный алгоритм поиска места
+                    const position = findBestPosition(occupancyGrid, orientation.length, orientation.width, gridSize, gridWidth, gridHeight);
+                    
+                    if (position) {
+                        // Размещаем деталь
+                        placeDetail(occupancyGrid, position.x, position.y, orientation.length, orientation.width, gridSize);
+                        
+                        packedDetails.push(detail);
+                        layout.push({
+                            detail: detail,
+                            x: position.x * gridSize,
+                            y: position.y * gridSize,
+                            width: orientation.length,
+                            height: orientation.width,
+                            rotated: orientation.rotated
+                        });
+                        
+                        usedArea += detail.area;
+                        placed = true;
+                        break;
                     }
-                    if (placed) break;
                 }
+                
+                if (placed) continue;
             }
 
             return { packedDetails, layout, usedArea };
+        }
+
+        // Улучшенный алгоритм поиска лучшей позиции
+        function findBestPosition(grid, detailLength, detailWidth, gridSize, gridWidth, gridHeight) {
+            const detailGridWidth = Math.ceil(detailLength / gridSize);
+            const detailGridHeight = Math.ceil(detailWidth / gridSize);
+            
+            let bestPosition = null;
+            let bestScore = -1;
+
+            // Ищем позицию с лучшим "прилеганием" к уже размещенным деталям
+            for (let y = 0; y <= gridHeight - detailGridHeight; y++) {
+                for (let x = 0; x <= gridWidth - detailGridWidth; x++) {
+                    if (canPlaceDetail(grid, x, y, detailLength, detailWidth, gridSize)) {
+                        // Вычисляем "score" позиции - чем больше соседей, тем лучше
+                        const score = calculatePositionScore(grid, x, y, detailGridWidth, detailGridHeight, gridWidth, gridHeight);
+                        
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestPosition = { x, y };
+                        }
+                    }
+                }
+            }
+
+            return bestPosition;
+        }
+
+        // Вычисляем оценку позиции (приоритет углам и краям)
+        function calculatePositionScore(grid, x, y, detailWidth, detailHeight, gridWidth, gridHeight) {
+            let score = 0;
+            
+            // Бонус за размещение в углу или у края
+            if (x === 0) score += 100; // Левый край
+            if (y === 0) score += 100; // Верхний край
+            if (x + detailWidth === gridWidth) score += 50; // Правый край
+            if (y + detailHeight === gridHeight) score += 50; // Нижний край
+            
+            // Бонус за соседство с уже размещенными деталями
+            let neighbors = 0;
+            
+            // Проверяем соседей слева
+            if (x > 0) {
+                for (let dy = 0; dy < detailHeight; dy++) {
+                    if (y + dy < gridHeight && grid[y + dy][x - 1]) {
+                        neighbors++;
+                    }
+                }
+            }
+            
+            // Проверяем соседей сверху
+            if (y > 0) {
+                for (let dx = 0; dx < detailWidth; dx++) {
+                    if (x + dx < gridWidth && grid[y - 1][x + dx]) {
+                        neighbors++;
+                    }
+                }
+            }
+            
+            score += neighbors * 10;
+            
+            // Штраф за позицию далеко от угла (предпочитаем компактное размещение)
+            score -= (x + y) * 0.1;
+            
+            return score;
         }
 
         function canPlaceDetail(grid, startX, startY, detailLength, detailWidth, gridSize) {
@@ -1965,5 +2198,5 @@
     </script>
 
 
-<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'98ed7802f5d72580',t:'MTc2MDUxMTkzNC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'98f62f79b2b3d358',t:'MTc2MDYwMzMzNC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
